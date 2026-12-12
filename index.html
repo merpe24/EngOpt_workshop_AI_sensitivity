@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensitivity in a pipe network</title>
+<meta name="claude:search" content="An interactive explainer of sensitivity analysis for implicit responses, using a small four-junction water pipe network. Drag pipe conductance sliders and watch pressures, flows and the gradient of the objective update, then compare finite differences, direct differentiation and the adjoint method. Engineering optimisation teaching page, like a textbook figure you can play with.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#11131a,#e9ecf6);--mute:light-dark(#5a6072,#9aa1b8);
+--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbef,#26304d);
+--cob:#1240e0;--cobi:light-dark(#1240e0,#7d9bff);--pos:light-dark(#d0342c,#ff7a70);--neg:light-dark(#1240e0,#7d9bff);
+--water:light-dark(#2f7de1,#5aa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);font-weight:600}
+h3{font-size:18px;font-weight:600}
+p{max-width:68ch;margin:0 0 .8em}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--cob);color:#fff;padding-block:clamp(22px,3vw,36px)}
+header p{color:#dfe6ff;font-size:17px}
+.zone{background:var(--zone)}
+.grid{display:grid;gap:clamp(16px,3vw,32px);grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+svg{display:block;width:100%;height:auto}
+.ctl{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;min-height:44px}
+.ctl label{font-weight:600}
+.ctl output{font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]{width:100%;height:44px;accent-color:var(--cob);margin:0}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+button{background:var(--cob);color:#fff;border-color:var(--cob);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--cobi);border-color:var(--cobi)}
+:focus-visible{outline:3px solid #ff9f1c;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.5em;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.track{position:relative;height:26px;background:var(--zone);border-radius:4px}
+.track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--mute)}
+.fill{position:absolute;top:3px;bottom:3px;border-radius:3px}
+.advice{font-size:14px;color:var(--mute);grid-column:2/4;margin-top:-4px}
+.math{font-family:"Space Grotesk",sans-serif;font-weight:500;background:var(--zone);border-radius:8px;padding:10px 14px;margin:.6em 0;overflow-x:auto;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step b.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--cob);color:#fff;margin-right:6px;font-family:"Space Grotesk"}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.big{font-family:"Space Grotesk";font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1}
+.costs{display:grid;gap:8px;margin-top:10px}
+.cost{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:8px;align-items:center}
+.cost .track::after{display:none}
+.small{font-size:14px;color:var(--mute)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>How does the design move the answer?</h1>
+<p>Sensitivity analysis gives d<i>f</i>/d<i>x</i>, how much the objective changes when you nudge one design variable, even when <i>f</i> has no formula and only comes out of a solve. Drag the pipes below and watch the gradient respond.</p>
+</div></header>
+
+<section class="band"><div class="wrap grid">
+  <div class="panel">
+    <h3>The network: water in at 1, out at 4 (held at p = 0)</h3>
+    <svg id="net" viewBox="0 0 520 330" role="img" aria-label="Pipe network with four junctions and five pipes"></svg>
+    <p class="small">Pipe thickness grows with conductance x<sub>e</sub>. Arrows show the flow Q<sub>e</sub> = x<sub>e</sub>(p<sub>i</sub> − p<sub>j</sub>). Colour of a pipe shows its sensitivity: <span class="neg">blue = widen it</span>, <span class="pos">red = narrow it</span>.</p>
+  </div>
+  <div>
+    <div class="panel">
+      <h3>Design variables: pipe conductances</h3>
+      <div id="sliders"></div>
+      <div class="row" style="margin-top:8px">
+        <label for="obj"><b>Objective</b></label>
+        <select id="obj">
+          <option value="m2">minimise −p₂ (keep junction 2's pressure high)</option>
+          <option value="p1">minimise p₁ (pump head, self-adjoint case)</option>
+          <option value="mean">minimise −mean(p) (high average pressure)</option>
+        </select>
+        <button class="ghost" id="reset">Reset to x = (2, 2, 1, 1, 1)</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>Gradient df/dx<sub>e</sub>: the engineering advice</h3>
+      <div class="row"><span>f =</span><span class="big" id="fval"></span></div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band zone"><div class="wrap">
+  <h2>Why is this hard? The answer is implicit</h2>
+  <p>You cannot write p₂ as a formula in x. Pressures come out of solving the network's mass balance, <b>A(x) p = q</b>. Widen one pipe and every pressure moves, because the flow redistributes. So the chain rule has a hard part:</p>
+  <div class="math">df/dx<sub>e</sub> = ∂f/∂x<sub>e</sub> (explicit, here 0) + (∂f/∂p)ᵀ ∂p/∂x<sub>e</sub> (implicit: goes through the solve)</div>
+  <p>One helpful fact: A(x) = Σ x<sub>e</sub>A<sub>e</sub> is linear in x, so ∂A/∂x<sub>e</sub> = A<sub>e</sub>, the pipe's own little [1 −1; −1 1] stamp. There are three ways to get ∂p/∂x<sub>e</sub> or avoid it.</p>
+  <div class="steps">
+    <div class="panel step"><h3><b class="n">1</b>Finite differences</h3><p>Nudge x<sub>e</sub> by h, re-solve, divide. Simple, but needs n extra solves and a good h, which you can't know in advance.</p></div>
+    <div class="panel step"><h3><b class="n">2</b>Direct</h3><p>Differentiate A p = q: <b>A ∂p/∂x<sub>e</sub> = −A<sub>e</sub>p</b>. Exact, but still one solve per design variable.</p></div>
+    <div class="panel step"><h3><b class="n">3</b>Adjoint</h3><p>Solve <b>Aᵀλ = −c</b> once, then <b>df/dx<sub>e</sub> = λᵀA<sub>e</sub>p</b> for every pipe. Exact, one solve per response.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h2>All three methods, live</h2>
+    <p>The table below recomputes at the current design. Direct and adjoint agree to machine precision. Finite differences are only as good as the step h.</p>
+    <div class="ctl"><label for="h">step h</label><input type="range" id="h" min="-14" max="-1" step="0.5" value="-6"><output id="hout"></output></div>
+    <div class="scroll"><table id="cmp"></table></div>
+  </div>
+  <div class="panel">
+    <h3>Finite-difference error against step size, pipe 1</h3>
+    <svg id="err" viewBox="0 0 460 300" role="img" aria-label="Log-log error plot"></svg>
+    <p class="small">Right side: truncation error shrinks with h (slope 1 forward, slope 2 central). Left side: round-off takes over because you subtract two nearly equal numbers and divide by a tiny h. The dot marks your chosen h.</p>
+  </div>
+</div></section>
+
+<section class="band zone"><div class="wrap grid">
+  <div>
+    <h2>Look inside the adjoint</h2>
+    <p>For one pipe joining i and j, λᵀA<sub>e</sub>p collapses to a product of two pressure drops: the real one and the adjoint one.</p>
+    <div class="math">df/dx<sub>e</sub> = (λ<sub>i</sub> − λ<sub>j</sub>) · (p<sub>i</sub> − p<sub>j</sub>)</div>
+    <p>So λ behaves like a second pressure field: the same network, driven by the "probe" −c instead of the pump q. A pipe with no flow (p<sub>i</sub> = p<sub>j</sub>) has zero sensitivity, whatever λ says.</p>
+    <div class="scroll"><table id="adj"></table></div>
+  </div>
+  <div class="panel">
+    <h3>Which method should you pick? Count the solves</h3>
+    <div class="ctl"><label for="nv">design vars n</label><input type="range" id="nv" min="1" max="50" value="5"><output id="nvo"></output></div>
+    <div class="ctl"><label for="mr">responses m</label><input type="range" id="mr" min="1" max="50" value="1"><output id="mro"></output></div>
+    <div class="costs" id="costs"></div>
+    <p class="small" style="margin-top:10px">Extra linear solves per gradient, on top of the analysis itself. Direct scales with n, adjoint with m. Many variables and few responses, the usual case in structures and fluids, favours the adjoint.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Does the gradient predict reality?</h2>
+  <p>A gradient is a linear prediction. Take a small step that follows its advice (Δx = −s·∇f) and compare the predicted change ∇f·Δx with the true change after re-solving.</p>
+  <div class="ctl" style="max-width:520px"><label for="s">step s</label><input type="range" id="s" min="0" max="3" step="0.05" value="0.5"><output id="so"></output></div>
+  <div class="row"><button id="take">Take this step</button><span id="pred"></span></div>
+</div></section>
+
+<footer class="band zone"><div class="wrap">Prototype built for Engineering Optimisation, Assignment 5. All numbers are computed live in your browser by solving the 3×3 system after fixing p₄ = 0.</div></footer>
+
+<script>
+{
+const PIPES=[[0,1],[0,2],[1,2],[1,3],[2,3]];
+const POS=[[70,165],[260,55],[260,275],[450,165]];
+const X0=[2,2,1,1,1];
+let x=X0.slice();
+const $=id=>document.getElementById(id);
+
+function assemble(x){const A=[[0,0,0],[0,0,0],[0,0,0]];
+ PIPES.forEach(([i,j],e)=>{for(const[a,b,s]of[[i,i,1],[j,j,1],[i,j,-1],[j,i,-1]])if(a<3&&b<3)A[a][b]+=s*x[e]});return A}
+function Ae(e,v){const[i,j]=PIPES[e];const r=[0,0,0];const vi=i<3?v[i]:0,vj=j<3?v[j]:0;if(i<3)r[i]+=vi-vj;if(j<3)r[j]+=vj-vi;return r}
+function solve(A,b){const M=A.map((r,k)=>[...r,b[k]]);const n=3;
+ for(let k=0;k<n;k++){let m=k;for(let r=k+1;r<n;r++)if(Math.abs(M[r][k])>Math.abs(M[m][k]))m=r;[M[k],M[m]]=[M[m],M[k]];
+  for(let r=k+1;r<n;r++){const f=M[r][k]/M[k][k];for(let c=k;c<=n;c++)M[r][c]-=f*M[k][c]}}
+ const s=[0,0,0];for(let k=n-1;k>=0;k--){let t=M[k][n];for(let c=k+1;c<n;c++)t-=M[k][c]*s[c];s[k]=t/M[k][k]}return s}
+const T=A=>A[0].map((_,c)=>A.map(r=>r[c]));
+const dot=(a,b)=>a.reduce((s,v,k)=>s+v*b[k],0);
+const q=[1,0,0];
+function cvec(){const o=$('obj').value;return o==='m2'?[0,-1,0]:o==='p1'?[1,0,0]:[-1/3,-1/3,-1/3]}
+const fOf=(x,c)=>dot(c,solve(assemble(x),q));
+function adjoint(x,c){const A=assemble(x),p=solve(A,q),lam=solve(T(A),c.map(v=>-v));return{p,lam,g:PIPES.map((_,e)=>dot(lam,Ae(e,p)))}}
+function direct(x,c){const A=assemble(x),p=solve(A,q);return PIPES.map((_,e)=>dot(c,solve(A,Ae(e,p).map(v=>-v))))}
+function fd(x,c,e,h,central){const xp=x.slice();xp[e]+=h;if(!central)return(fOf(xp,c)-fOf(x,c))/h;const xm=x.slice();xm[e]-=h;return(fOf(xp,c)-fOf(xm,c))/(2*h)}
+const fmt=(v,d=4)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+const full=v=>[...v,0];
+
+$('sliders').innerHTML=PIPES.map(([i,j],e)=>`<div class="ctl"><label for="x${e}">x${e+1} (${i+1}–${j+1})</label><input type="range" id="x${e}" min="0.1" max="4" step="0.05" value="${x[e]}"><output id="o${e}"></output></div>`).join('');
+
+function drawNet(p,g){const P=full(p),gm=Math.max(...g.map(Math.abs),1e-12);let s='<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs>';
+ PIPES.forEach(([i,j],e)=>{const[a,b]=[POS[i],POS[j]];const t=g[e]/gm;const col=Math.abs(t)<0.02?'var(--mute)':t<0?'var(--neg)':'var(--pos)';
+  s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-opacity="${0.35+0.65*Math.abs(t)}" stroke-width="${3+x[e]*5}" stroke-linecap="round"/>`;
+  const Q=x[e]*(P[i]-P[j]);const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L*Math.sign(Q||1),uy=dy/L*Math.sign(Q||1);
+  if(Math.abs(Q)>1e-6)s+=`<line x1="${mx-ux*14}" y1="${my-uy*14}" x2="${mx+ux*10}" y2="${my+uy*10}" stroke="var(--ink)" stroke-width="2" marker-end="url(#ar)"/>`;
+  const nx=-dy/L,ny=dx/L;s+=`<text x="${mx+nx*22}" y="${my+ny*22+4}" text-anchor="middle" font-size="13" fill="var(--ink)">pipe ${e+1}  Q=${Math.abs(Q).toFixed(2)}</text>`});
+ POS.forEach(([cx,cy],k)=>{s+=`<circle cx="${cx}" cy="${cy}" r="24" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text x="${cx}" y="${cy-2}" text-anchor="middle" font-weight="700" font-size="15" fill="var(--ink)">${k+1}</text><text x="${cx}" y="${cy+13}" text-anchor="middle" font-size="11" fill="var(--mute)">${P[k].toFixed(3)}</text>`});
+ s+=`<text x="${POS[0][0]}" y="${POS[0][1]+46}" text-anchor="middle" font-size="13" fill="var(--water)">q = 1 in</text><text x="${POS[3][0]}" y="${POS[3][1]+46}" text-anchor="middle" font-size="13" fill="var(--water)">out, p = 0</text>`;
+ $('net').innerHTML=s}
+
+function drawBars(g){const gm=Math.max(...g.map(Math.abs),1e-12);
+ $('bars').innerHTML=g.map((v,e)=>{const w=Math.abs(v)/gm*50;const zero=Math.abs(v)<1e-10;
+  const adv=zero?'no effect: carries no useful flow change':v<0?'widen it: f goes down':'narrow it: f goes down';
+  return `<div class="bar"><span>pipe ${e+1}</span><div class="track"><div class="fill" style="${v<0?`right:50%`:`left:50%`};width:${w}%;background:${v<0?'var(--neg)':'var(--pos)'}"></div></div><span class="${v<0?'neg':'pos'}">${fmt(v)}</span><span class="advice">${adv}</span></div>`}).join('')}
+
+function drawTable(c,g,gd){const h=10**+$('h').value;$('hout').textContent='1e'+$('h').value;
+ const rows=PIPES.map((_,e)=>`<tr><td>pipe ${e+1}</td><td>${fmt(fd(x,c,e,h,false),8)}</td><td>${fmt(fd(x,c,e,h,true),8)}</td><td>${fmt(gd[e],8)}</td><td>${fmt(g[e],8)}</td></tr>`).join('');
+ $('cmp').innerHTML=`<tr><th>pipe</th><th>FD forward</th><th>FD central</th><th>direct</th><th>adjoint</th></tr>${rows}<tr><td>extra solves</td><td>5</td><td>10</td><td>5</td><td>1</td></tr>`}
+
+function drawErr(c,gx){const W=460,H=300,l=56,r=12,t=12,b=40;const hs=[];for(let k=-14;k<=-0.5;k+=0.25)hs.push(k);
+ const ref=Math.abs(gx)||1;const err=(k,cen)=>Math.max(Math.abs(fd(x,c,0,10**k*x[0],cen)-gx)/ref,1e-17);
+ const X=k=>l+(k+14)/13.5*(W-l-r),Y=v=>t+(1-(Math.log10(v)+17)/19)*(H-t-b);
+ let s='';for(let k=-14;k<=0;k+=2)s+=`<line x1="${X(k)}" x2="${X(k)}" y1="${t}" y2="${H-b}" stroke="var(--line)"/><text x="${X(k)}" y="${H-b+16}" font-size="12" text-anchor="middle" fill="var(--mute)">1e${k}</text>`;
+ for(let v=-16;v<=2;v+=4)s+=`<line x1="${l}" x2="${W-r}" y1="${Y(10**v)}" y2="${Y(10**v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(10**v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">1e${v}</text>`;
+ const path=cen=>hs.map((k,n)=>(n?'L':'M')+X(k).toFixed(1)+','+Y(err(k,cen)).toFixed(1)).join('');
+ s+=`<path d="${path(false)}" fill="none" stroke="var(--pos)" stroke-width="2.5"/><path d="${path(true)}" fill="none" stroke="var(--neg)" stroke-width="2.5"/>`;
+ const hk=+$('h').value;s+=`<circle cx="${X(hk)}" cy="${Y(err(hk,false))}" r="5" fill="var(--pos)"/><circle cx="${X(hk)}" cy="${Y(err(hk,true))}" r="5" fill="var(--neg)"/>`;
+ s+=`<text x="${X(-3)}" y="${Y(err(-3,false))-10}" font-size="13" fill="var(--pos)" text-anchor="middle">forward</text><text x="${X(-4)}" y="${Y(err(-4,true))+20}" font-size="13" fill="var(--neg)" text-anchor="middle">central</text>`;
+ s+=`<text x="${(l+W)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--mute)">relative step h / x₁</text><text x="14" y="${(t+H-b)/2}" font-size="12" text-anchor="middle" fill="var(--mute)" transform="rotate(-90 14 ${(t+H-b)/2})">relative error</text>`;
+ $('err').innerHTML=s}
+
+function drawAdj(p,lam,g){const P=full(p),L=full(lam);
+ $('adj').innerHTML=`<tr><th>pipe</th><th>λᵢ − λⱼ</th><th>pᵢ − pⱼ</th><th>product</th></tr>`+PIPES.map(([i,j],e)=>`<tr><td>${e+1} (${i+1}–${j+1})</td><td>${fmt(L[i]-L[j])}</td><td>${fmt(P[i]-P[j])}</td><td>${fmt(g[e])}</td></tr>`).join('')+
+ `<tr><td>λ</td><td colspan="3">(${L.slice(0,3).map(v=>v.toFixed(3)).join(', ')}, 0)</td></tr>`;
+ const sa=$('obj').value==='p1';if(sa)$('adj').innerHTML+=`<tr><td colspan="4" style="text-align:left">Self-adjoint: c = q, so λ = −p. The adjoint solve is free, and every gradient is −(pᵢ−pⱼ)² ≤ 0.</td></tr>`}
+
+function drawCost(){const n=+$('nv').value,m=+$('mr').value;$('nvo').textContent=n;$('mro').textContent=m;
+ const items=[['FD forward',n],['FD central',2*n],['direct',n],['adjoint',m]];const mx=Math.max(...items.map(i=>i[1]));const best=Math.min(n,m);
+ $('costs').innerHTML=items.map(([k,v])=>`<div class="cost"><span>${k}</span><div class="track"><div class="fill" style="left:0;width:${v/mx*100}%;background:${(k==='direct'&&n<=m)||(k==='adjoint'&&m<=n)?'var(--cob)':'var(--mute)'}"></div></div><span>${v}</span></div>`).join('')}
+
+function update(){x=PIPES.map((_,e)=>+$('x'+e).value);PIPES.forEach((_,e)=>$('o'+e).textContent=x[e].toFixed(2));
+ const c=cvec();const{p,lam,g}=adjoint(x,c);const gd=direct(x,c);
+ $('fval').textContent=fmt(dot(c,p));drawNet(p,g);drawBars(g);drawTable(c,g,gd);drawErr(c,g[0]);drawAdj(p,lam,g);predict(c,g)}
+
+function predict(c,g){const s=+$('s').value;$('so').textContent=s.toFixed(2);const dx=g.map(v=>-s*v);const xn=x.map((v,e)=>Math.max(0.1,v+dx[e]));
+ const pr=dot(g,xn.map((v,e)=>v-x[e]));const tr=fOf(xn,c)-fOf(x,c);
+ $('pred').innerHTML=`predicted Δf = <b>${fmt(pr)}</b>, true Δf = <b>${fmt(tr)}</b>`}
+
+for(const id of['obj','h'])$(id).addEventListener('input',update);
+PIPES.forEach((_,e)=>$('x'+e).addEventListener('input',update));
+$('s').addEventListener('input',()=>{const c=cvec();predict(c,adjoint(x,c).g)});
+for(const id of['nv','mr'])$(id).addEventListener('input',drawCost);
+$('reset').addEventListener('click',()=>{X0.forEach((v,e)=>$('x'+e).value=v);update()});
+$('take').addEventListener('click',()=>{const c=cvec(),g=adjoint(x,c).g,s=+$('s').value;PIPES.forEach((_,e)=>$('x'+e).value=Math.min(4,Math.max(0.1,x[e]-s*g[e])));update()});
+update();drawCost();
+}
+</script>
+</body>
+</html>

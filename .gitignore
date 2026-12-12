@@ -1,0 +1,12 @@
+# Course material must never be committed (slides, PDFs, figures, MATLAB code, assignment answers)
+course/
+*.pdf
+*.m
+*.pptx
+*.docx
+
+# OS / editor clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
