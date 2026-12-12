@@ -34,3 +34,9 @@ Result: `.gitignore` (blocks PDFs, MATLAB files and a `course/` folder), `README
 > I think right now there is too many numbers and ambiguity. I want you to make this intuitive and introduce number and example later, explain first why we need this and what could we benefit from using sensitivity. Also, make the page more minimalistic and easy for the eye so that it doesnt overwhelm you visually because the subject already is
 
 Result: page rewritten in story order (the question, why sensitivity helps, play without numbers, the three methods as ideas, maths and numbers folded at the end). Minimal white design with one accent colour; numbers hidden behind a toggle.
+
+## 6. Make the "three methods" section actually explain something
+
+> really like the design but the Three ways to get the slope section doesnt help me understand anything, what are you tryna get at?
+
+Result: the section now shows each method working on the same network. Wiggle: five mini-networks, each with one pipe widened and the customer's response. Ripple: five mini-networks showing how every junction's pressure shifts. Adjoint: one influence map plus a "water pushed × influence gain = effect" breakdown per pipe. The solve-count slider moved to the end as "why the count matters".

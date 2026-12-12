@@ -64,6 +64,21 @@ body.nums .num{display:inline}
 .dots i.x{background:var(--acc)}
 .count{font-size:15px;color:var(--mute);margin-top:6px}
 .tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;color:var(--mute);font-weight:400;vertical-align:middle}
+.mth{margin-top:clamp(40px,6vw,64px)}
+.cost{margin-top:14px;font-size:16px}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}
+figure{margin:0;background:var(--bg);border-radius:10px;padding:10px 12px 12px}
+figcaption{font-size:14px;line-height:1.4;color:var(--mute)}
+figcaption b{color:var(--ink);font-weight:500}
+.adjgrid{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:clamp(20px,4vw,40px);align-items:center;margin-top:16px}
+@media(max-width:820px){.adjgrid{grid-template-columns:minmax(0,1fr)}}
+#m3map{background:var(--bg);border-radius:10px;padding:10px}
+.prod{display:grid;gap:4px;background:var(--bg);border-radius:10px;padding:14px 16px}
+.prow{display:grid;grid-template-columns:3.6em repeat(3,minmax(0,1fr));gap:12px;align-items:center;min-height:34px;font-size:15px}
+.prow.h{font-size:13px;color:var(--mute);line-height:1.3;align-items:end}
+.sb{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.sb.c::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--mute)}
+.sb i{position:absolute;top:0;bottom:0;border-radius:5px}
 .rule{font-size:clamp(20px,2.4vw,24px);line-height:1.35;font-weight:500;border-left:3px solid var(--acc);padding-left:18px;margin:40px 0 0}
 details{border-top:1px solid var(--line);padding:6px 0}
 details:last-of-type{border-bottom:1px solid var(--line)}
@@ -145,28 +160,47 @@ footer{font-size:14px;color:var(--mute);padding:32px max(5vw,16px);border-top:1p
 
 <section class="soft"><div class="wrap">
   <div class="read">
-    <h2>Three ways to get the slope</h2>
-    <p>Each one costs simulation runs. In this tiny network that doesn't matter. In a real design with hundreds of variables, it decides whether optimisation is possible at all. Move the slider to see.</p>
+    <h2>Three ways to get those colours</h2>
+    <p>The colours above come from one number per pipe: how much widening it changes the customer's pressure. There are three ways to compute those numbers, and <b>they all give the same answer</b>. The difference is the work involved: how many times the whole network has to be solved. Solving is the expensive part. In real engineering it's a simulation that can take minutes or hours.</p>
+    <p>Each method below works on the network you just set up, and updates if you move the sliders.</p>
   </div>
-  <div class="ctl read" style="margin-top:16px;grid-template-columns:10em minmax(0,1fr) 3em"><label for="nv">Design variables</label><input type="range" id="nv" min="5" max="300" value="5"><b id="nvo"></b></div>
-  <div class="methods">
-    <div class="m">
-      <div><h3>1. Wiggle and re-run <span class="tag">finite differences</span></h3>
-      <p>Treat the simulation as a black box. Nudge one pipe a tiny bit, run it again, and see how much the customer pressure moved. Repeat for every pipe. Easy, but approximate: the answer depends on how big a nudge you pick, and no choice is safe.</p></div>
-      <div><div class="dots" id="d1"></div><div class="count" id="c1"></div></div>
+
+  <div class="mth">
+    <h3>1. Wiggle each pipe and re-run <span class="tag">finite differences</span></h3>
+    <p class="read">The obvious way. Widen one pipe a little, solve the whole network again, and see whether the customer's pressure went up or down. Then do the same for the next pipe.</p>
+    <div class="minis" id="m1"></div>
+    <p class="cost"><b>5 extra solves</b>, one per pipe. Only approximate: the answer depends on how big a wiggle you pick.</p>
+  </div>
+
+  <div class="mth">
+    <h3>2. Work out each pipe's ripple exactly <span class="tag">direct method</span></h3>
+    <p class="read">The same plan with calculus instead of a wiggle. For each pipe, one solve gives exactly how every junction's pressure would shift if that pipe were widened (<span style="color:var(--acc)">blue</span> up, <span style="color:var(--warm)">orange</span> down). Then you read off the customer.</p>
+    <div class="minis" id="m2"></div>
+    <p class="cost"><b>Still 5 extra solves</b>, one per pipe. But exact, with no wiggle size to choose.</p>
+  </div>
+
+  <div class="mth">
+    <h3>3. Ask the customer once <span class="tag">adjoint method</span></h3>
+    <p class="read">Flip the question round. Instead of asking what each pipe does, solve once for an <b>influence map</b>: how much the customer's pressure would rise if you added a little water at each junction.</p>
+    <p class="read">Then think about what widening a pipe does: it pushes some extra water from its high-pressure end to its low-pressure end. So its effect on the customer is simply</p>
+    <p class="read" style="font-weight:500">extra water pushed × how much more influence the receiving end has than the sending end.</p>
+    <div class="adjgrid">
+      <div><div id="m3map"></div><p class="hint">The influence map: the more filled a junction, the more water added there would raise the customer's pressure. The drain has no influence.</p></div>
+      <div class="prod" id="m3"></div>
     </div>
-    <div class="m">
-      <div><h3>2. Follow the ripple <span class="tag">direct method</span></h3>
-      <p>Open the black box. The network's balance equation holds for every design, so differentiate it. For each pipe, one extra solve tells you exactly how its change ripples through all the pressures. Exact, but still one solve per pipe.</p></div>
-      <div><div class="dots" id="d2"></div><div class="count" id="c2"></div></div>
-    </div>
-    <div class="m">
-      <div><h3>3. Ask the question backwards <span class="tag">adjoint method</span></h3>
-      <p>Don't ask what each pipe does. Ask what the customer is sensitive to. One extra solve gives an <b>influence map</b>: how much the customer's pressure would rise if water were added at each junction. Widening a pipe just moves a little water from one end to the other, so every pipe's sensitivity follows by multiplication, with no more solves. Switch the diagram above to "Influence on the customer" to see this map.</p></div>
-      <div><div class="dots" id="d3"></div><div class="count" id="c3"></div></div>
+    <p class="cost"><b>1 extra solve</b>, however many pipes there are. Exact. The effect column is the same answer as methods 1 and 2.</p>
+  </div>
+
+  <div class="mth">
+    <h3>Why the count matters</h3>
+    <p class="read">With 5 pipes, 5 solves against 1 hardly matters. But the truss in Lecture 6 has 1296 bars, and the optimiser needs a fresh gradient at every step. Move the slider.</p>
+    <div class="ctl read" style="grid-template-columns:10em minmax(0,1fr) 3em"><label for="nv">Design variables</label><input type="range" id="nv" min="5" max="300" value="5"><b id="nvo"></b></div>
+    <div class="methods">
+      <div class="m"><div><b>Wiggle</b> or <b>ripple</b> (methods 1 and 2)</div><div><div class="dots" id="d2"></div><div class="count" id="c2"></div></div></div>
+      <div class="m"><div><b>Ask the customer once</b> (method 3)</div><div><div class="dots" id="d3"></div><div class="count" id="c3"></div></div></div>
     </div>
   </div>
-  <p class="rule read">Direct costs one solve per <i>design variable</i>. Adjoint costs one solve per <i>thing you measure</i>. Pick whichever is fewer. In structures and fluids that's usually the adjoint.</p>
+  <p class="rule read">Methods 1 and 2 cost one solve per <i>design variable</i>. Method 3 costs one solve per <i>thing you measure</i>. Pick whichever is fewer. In structures and fluids that's usually method 3, the adjoint.</p>
 </div></section>
 
 <section><div class="wrap read">
@@ -307,14 +341,41 @@ function errPlot(){const svg=$('err'),W=560,H=280,l=52,r=14,t=14,b=36;const g0=s
  svg.innerHTML=s}
 
 function dots(){const n=+$('nv').value;$('nvo').textContent=n;
- const row=(el,c,k,extra,lab)=>{$(el).innerHTML='<i class="a"></i>'+Array.from({length:Math.min(extra,400)},()=>'<i class="x"></i>').join('');$(c).textContent=`1 analysis + ${extra} extra ${extra===1?'solve':'solves'}${lab}`};
- row('d1','c1',0,n,', approximate');row('d2','c2',0,n,', exact');row('d3','c3',0,1,', exact')}
+ const row=(el,c,extra)=>{$(el).innerHTML='<i class="a"></i>'+Array.from({length:extra},()=>'<i class="x"></i>').join('');$(c).textContent=`the analysis + ${extra} extra ${extra===1?'solve':'solves'}, every optimisation step`};
+ row('d2','c2',n);row('d3','c3',1)}
+
+const MP=POS.map(([a,b])=>[a*0.36+6,b*0.36-4]);
+function mini(x,hl,fills,label){let s='';
+ PIPES.forEach(([i,j],e)=>{const[a,b]=[MP[i],MP[j]];s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${e===hl?'var(--acc)':'var(--line)'}" stroke-width="${(e===hl?2.5:1.5)+x[e]*1.6}" stroke-linecap="round"/>`});
+ MP.forEach(([cx,cy],k)=>{const v=fills[k];const on=v!=null&&Math.abs(v)>1e-9;
+  s+=`<circle cx="${cx}" cy="${cy}" r="10" fill="var(--bg)"/>`;
+  if(on)s+=`<circle cx="${cx}" cy="${cy}" r="10" fill="${v>0?'var(--acc)':'var(--warm)'}" fill-opacity="${Math.max(.15,Math.min(1,Math.abs(v)))}"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="10" fill="none" stroke="var(--ink)" stroke-width="${k===1?2.5:1}"/>`});
+ return `<svg viewBox="0 0 200 116" role="img" aria-label="${label}">${s}</svg>`}
+const words=(v,m)=>{const r=Math.abs(v)/m;if(r<1e-6)return'no change';return(v>0?'up':'down')+(r>.5?' a lot':' a little')};
+const sbar=(v,m,signed)=>{const w=Math.abs(v)/m*(signed?50:100);const col=!signed?'var(--mute)':v>0?'var(--acc)':'var(--warm)';
+ return `<span class="sb${signed?' c':''}"><i style="${signed&&v<0?'right:50%':`left:${signed?50:0}%`};width:${Math.abs(v)<1e-12?0:Math.max(2,w)}%;background:${col}"></i></span>`};
+
+function methods(){const A=assemble(x),{p,lam}=state(x);const P=[...p,0],L=[...lam,0];
+ const d1=PIPES.map((_,e)=>{const a=x.slice();a[e]*=1.25;return solve(assemble(a),Q)[1]-p[1]});
+ const m1=Math.max(...d1.map(Math.abs),1e-12);
+ $('m1').innerHTML=d1.map((v,e)=>{const xx=x.slice();xx[e]*=1.7;
+  return `<figure>${mini(xx,e,[null,v/m1,null,null],'Pipe '+(e+1)+' widened')}<figcaption>Widen pipe ${e+1}, re-solve: customer <b>${words(v,m1)}</b> <span class="num">${sg(v,3)}</span></figcaption></figure>`}).join('');
+ const rip=PIPES.map((_,e)=>solve(A,Ae(e,p).map(v=>-v)));
+ const m2=Math.max(...rip.flat().map(Math.abs),1e-12),m2c=Math.max(...rip.map(r=>Math.abs(r[1])),1e-12);
+ $('m2').innerHTML=rip.map((r,e)=>`<figure>${mini(x,e,[...r.map(v=>v/m2),0],'Ripple of pipe '+(e+1))}<figcaption>Ripple of pipe ${e+1}: customer <b>${words(r[1],m2c)}</b> <span class="num">${sg(r[1],3)}</span></figcaption></figure>`).join('');
+ const lm=Math.max(...L,1e-12);$('m3map').innerHTML=mini(x,-1,L.map(v=>v/lm),'Influence map');
+ const rows=PIPES.map(([i,j])=>{const[s,r]=P[i]>=P[j]?[i,j]:[j,i];const drop=P[s]-P[r],gain=L[r]-L[s];return{s,r,drop,gain,eff:drop*gain}});
+ const md=Math.max(...rows.map(o=>o.drop),1e-12),mg=Math.max(...rows.map(o=>Math.abs(o.gain)),1e-12),me=Math.max(...rows.map(o=>Math.abs(o.eff)),1e-12);
+ $('m3').innerHTML='<div class="prow h"><span>Pipe</span><span>extra water pushed</span><span>× influence gain</span><span>= effect on customer</span></div>'+
+  rows.map((o,e)=>`<div class="prow"><span>${e+1} <span class="num">${o.s+1}→${o.r+1}</span></span>${sbar(o.drop,md,false)}${sbar(o.gain,mg,true)}${sbar(o.eff,me,true)}</div>`).join('')+
+  '<p class="hint" style="margin:8px 0 0">At the starting design (press Reset above), pipe 4 pushes a lot of water away from the customer straight to the drain, which has no influence. So widening it lowers the customer pressure most.</p>'}
 
 function update(){x=PIPES.map((_,e)=>+$('x'+e).value);const nums=$('shownum').checked;
  const{p,g}=drawNet($('net'),x,{color:true,view,nums});advice(g);
  $('p2b').style.width=(p[1]/p[0]*100).toFixed(1)+'%';$('p2n').textContent=`(p₂ = ${p[1].toFixed(3)}, pump p₁ = ${p[0].toFixed(3)})`;
  $('viewHint').textContent=view==='l'?'Influence map (the adjoint λ): how much the customer\'s pressure would rise if a little water were added at each junction. The drain is fixed, so its influence is zero.':'Fill shows each junction\'s pressure, relative to the pump. Moving dashes show the water flowing.';
- table();errPlot()}
+ methods();table();errPlot()}
 
 const setView=v=>{view=v;$('vP').setAttribute('aria-pressed',v==='p');$('vL').setAttribute('aria-pressed',v==='l');update()};
 $('vP').addEventListener('click',()=>setView('p'));$('vL').addEventListener('click',()=>setView('l'));
