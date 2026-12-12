@@ -28,3 +28,9 @@ Result: first version of `index.html` with the interactive 4-junction pipe netwo
 > already created on https://github.com/merpe24/EngOpt_workshop_AI_sensitivity.git
 
 Result: `.gitignore` (blocks PDFs, MATLAB files and a `course/` folder), `README.md`, first commit pushed, GitHub Pages turned on.
+
+## 5. Intuition first, calmer design
+
+> I think right now there is too many numbers and ambiguity. I want you to make this intuitive and introduce number and example later, explain first why we need this and what could we benefit from using sensitivity. Also, make the page more minimalistic and easy for the eye so that it doesnt overwhelm you visually because the subject already is
+
+Result: page rewritten in story order (the question, why sensitivity helps, play without numbers, the three methods as ideas, maths and numbers folded at the end). Minimal white design with one accent colour; numbers hidden behind a toggle.
